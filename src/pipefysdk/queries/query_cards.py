@@ -1,4 +1,39 @@
+import json
+from typing import Iterable, Optional
+
+
 class GraphQLQueries:
+    # Default card selection used when the caller does not specify one.
+    # Kept minimal on purpose: only the card's custom fields.
+    DEFAULT_CARD_SELECTION = ("fields { field { id } name value }",)
+
+    @staticmethod
+    def get_card(card_id: int, selection: Optional[Iterable[str]] = None) -> str:
+        """
+        Build a card query letting the caller choose exactly which GraphQL
+        fields to fetch, so the query complexity ("tokens") stays minimal.
+
+        Args:
+            card_id (int): ID of the card
+            selection (Iterable[str] | None): GraphQL selections to request,
+                e.g. ["id", "title", "current_phase { name }"]. When omitted,
+                only the card's custom fields are fetched.
+
+        Returns:
+            str: GraphQL query string
+        """
+        fields = tuple(selection) if selection is not None else GraphQLQueries.DEFAULT_CARD_SELECTION
+        if not fields:
+            raise ValueError("selection must contain at least one field")
+        body = "\n            ".join(fields)
+        return f"""
+        {{
+          card(id: "{card_id}") {{
+            {body}
+          }}
+        }}
+        """
+
     @staticmethod
     def search_fields_in_card(card_id: int) -> str:
         """
@@ -101,23 +136,35 @@ class GraphQLQueries:
         return query
 
     @staticmethod
-    def get_organization_users(organization_id: int) -> str:
+    def get_organization_members(organization_id: int, after: Optional[str] = None) -> str:
         """
-        Get users from an organization.
+        Get organization members using the paginated `members` connection.
 
         Args:
             organization_id (int): ID of the organization
+            after (str | None): Cursor to fetch the next page (endCursor).
 
         Returns:
             str: GraphQL query string
         """
+        after_arg = f', after: {json.dumps(after)}' if after else ""
         query = f"""
            {{
              organization(id: {organization_id}) {{
-               users {{
-                 email
-                 username
-                 id
+               members(first: 50{after_arg}) {{
+                 edges {{
+                   node {{
+                     user {{
+                       email
+                       username
+                       id
+                     }}
+                   }}
+                 }}
+                 pageInfo {{
+                   hasNextPage
+                   endCursor
+                 }}
                }}
              }}
            }}

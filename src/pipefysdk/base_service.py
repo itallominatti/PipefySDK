@@ -30,6 +30,7 @@ class BaseService:
 
         return: Return the response of the API.
         """
-        self.logger.debug(f"Request headers: {self.headers}")
+        redacted_headers = {**self.headers, 'Authorization': 'Bearer ***'}
+        self.logger.debug(f"Request headers: {redacted_headers}")
         self.logger.debug(f"Request query: {query}")
         return self.http_client.post(query)

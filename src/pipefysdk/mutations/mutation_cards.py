@@ -89,7 +89,7 @@ class GraphQLMutations:
         Returns:
             str: GraphQL mutation string
         """
-        assignee_ids_str = ', '.join(f'"{id}"' for id in assignee_ids)
+        assignee_ids_str = ', '.join(json.dumps(str(id)) for id in assignee_ids)
         mutation = f"""
             mutation {{
               updateCard(input: {{
@@ -223,21 +223,23 @@ class GraphQLMutations:
 
     @staticmethod
     def mutation_create_card(pipe_id: int, fields_attributes: List[FieldAttribute]) -> str:
-        mutation = f"""       
-                mutation {{           
-                createCard(input: {{               
-                    pipe_id: {pipe_id},               
-                       fields_attributes: [                    
-                              {', '.join([f'{{field_id: "{field.field_id}", field_value: "{field.field_value}"}}'
-                                          for field in fields_attributes])}      
-                      ]            }}) 
-                      {{                
+        fields_str = ', '.join(
+            f'{{field_id: {json.dumps(field.field_id)}, field_value: {json.dumps(field.field_value)}}}'
+            for field in fields_attributes
+        )
+        mutation = f"""
+                mutation {{
+                createCard(input: {{
+                    pipe_id: {json.dumps(pipe_id)},
+                       fields_attributes: [{fields_str}]
+                      }})
+                      {{
                            clientMutationId
                                     card {{
-                                id                
-                }}            
-            }}        
-            }}        
+                                id
+                }}
+            }}
+            }}
             """
         return mutation
 
