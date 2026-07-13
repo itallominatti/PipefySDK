@@ -25,6 +25,24 @@ def test_create_card_handles_newlines():
     assert "\\n" in mutation
 
 
+def test_create_card_serializes_non_string_values():
+    fields = [
+        FieldAttribute(field_id="count", field_value=5),
+        FieldAttribute(field_id="done", field_value=True),
+        FieldAttribute(field_id="tags", field_value=["a", "b"]),
+    ]
+    mutation = mutations.mutation_create_card(1, fields)
+    assert "field_value: 5" in mutation
+    assert "field_value: true" in mutation
+    assert 'field_value: ["a", "b"]' in mutation
+
+
+def test_field_attribute_preserves_types():
+    assert FieldAttribute(field_id="a", field_value=5).field_value == 5
+    assert FieldAttribute(field_id="a", field_value=True).field_value is True
+    assert FieldAttribute(field_id="a", field_value=["x"]).field_value == ["x"]
+
+
 def test_update_card_assignee_escapes_ids():
     mutation = mutations.update_card_assignee(10, [111, 222])
     assert '"111"' in mutation

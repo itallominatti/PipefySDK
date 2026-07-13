@@ -1,9 +1,14 @@
+import base64
+import binascii
 from typing import Iterable, List, Optional
+
+import httpx
 
 from pipefysdk.http_client import AsyncHttpClient
 from pipefysdk.queries.query_cards import GraphQLQueries
 from pipefysdk.mutations.mutation_cards import GraphQLMutations
 from pipefysdk.models.models import FieldAttribute
+from pipefysdk.utils.constraints import DEFAULT_BASE64, DEFAULT_NAME
 from pipefysdk.errors.card_create_pipefy_error import CardCreatePipefyError
 from pipefysdk.errors.card_move_pipefy_error import CardMovePipefyError
 from pipefysdk.errors.search_field_pipefy_error import SearchFieldPipefyError
@@ -119,3 +124,56 @@ class AsyncPipefySDK:
                 break
             after = page_info.get("endCursor")
         return users
+
+    async def _upload_to_presigned(self, organization_id: int, file_base64: str, file_name: str) -> str:
+        """Decode a base64 file, upload it to a Pipefy presigned URL and return
+        the storage path to attach. Shared by upload/attach and email flows."""
+        try:
+            file_bytes = base64.b64decode(file_base64)
+        except binascii.Error:
+            raise ValueError("Invalid base64 file content")
+
+        mutation = self.mutations.mutation_create_pre_assigned_url(organization_id, file_name)
+        response = await self.request(mutation)
+        if 'errors' in response:
+            raise PermissionError("You need to be on the enterprise plan to use this feature")
+
+        presigned_url = response['data']['createPresignedUrl']['url']
+        async with httpx.AsyncClient() as client:
+            upload_response = await client.put(
+                presigned_url, content=file_bytes, headers={'Content-Type': 'application/pdf'})
+            upload_response.raise_for_status()
+        return presigned_url.split('.com/')[1].split('?')[0]
+
+    async def upload_and_attach_file(self, card_id: int, organization_id: int, field_id: str,
+        file_base64: str = DEFAULT_BASE64, file_name: str = DEFAULT_NAME) -> dict:
+        path_to_send = await self._upload_to_presigned(organization_id, file_base64, file_name)
+        mutation = self.mutations.mutation_update_card_field(card_id, field_id, path_to_send)
+        return await self.request(mutation)
+
+    async def send_email(self, card_id: int, repo_id: int, from_email: str,
+        subject: str, text: str, to_email: str) -> dict:
+        mutation_create_email = self.mutations.mutation_create_inbox_email(
+            card_id, repo_id, from_email, subject, text, to_email)
+        response_create_email = await self.request(mutation_create_email)
+        if 'errors' in response_create_email:
+            raise RuntimeError(f"Failed to create inbox email: {response_create_email['errors']}")
+
+        email_id = response_create_email['data']['createInboxEmail']['inbox_email']['id']
+        mutation_send_email = self.mutations.mutation_send_inbox_email(email_id)
+        return await self.request(mutation_send_email)
+
+    async def send_email_with_attachment(self, card_id: int, repo_id: int, from_email: str,
+        subject: str, text: str, organization_id: int, to_email: str,
+        file_base64: str = DEFAULT_BASE64, file_name: str = DEFAULT_NAME) -> dict:
+        path_to_send = await self._upload_to_presigned(organization_id, file_base64, file_name)
+
+        mutation_create_email = self.mutations.mutation_create_inbox_email_with_attachment(
+            card_id, repo_id, from_email, subject, text, to_email, path_to_send, file_name)
+        response_create_email = await self.request(mutation_create_email)
+        if 'errors' in response_create_email:
+            raise RuntimeError(f"Failed to create inbox email: {response_create_email['errors']}")
+
+        email_id = response_create_email['data']['createInboxEmail']['inbox_email']['id']
+        mutation_send_email = self.mutations.mutation_send_inbox_email(email_id)
+        return await self.request(mutation_send_email)

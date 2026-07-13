@@ -19,6 +19,16 @@ class PipefySDK(BaseService):
         self.email_service = EmailService(self.request,self.queries,self.mutations)
         self.organization_service = OrganizationService(self.request,self.queries,self.mutations)
 
+    def close(self) -> None:
+        """Close the underlying HTTP connection pool."""
+        self.http_client.close()
+
+    def __enter__(self) -> "PipefySDK":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
     def get_card_info(self, card_id: int, selection: Optional[Iterable[str]] = None) -> dict:
         """
         Get card information by card id.

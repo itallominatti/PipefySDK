@@ -42,6 +42,14 @@ url = "https://api.pipefy.com/graphql"
 pipefy_sdk = PipefySDK(token=token, url=url)
 ```
 
+The client keeps a pooled HTTP connection open. Use it as a context manager
+(or call `pipefy_sdk.close()`) to release it in long-lived processes:
+
+```python
+with PipefySDK(token=token, url=url) as pipefy_sdk:
+    card = pipefy_sdk.get_card_info(12345)
+```
+
 ### Methods
 
 #### Get Card Information
@@ -135,6 +143,23 @@ response = pipefy_sdk.upload_and_attach_file(
 print(response)
 ```
 
+#### Create a Card
+
+`field_value` accepts text, numbers, booleans and lists (multiselect,
+checklists), which are serialized to the correct GraphQL literal.
+
+```python
+from pipefysdk.models.models import FieldAttribute
+
+fields = [
+    FieldAttribute(field_id="name", field_value="Acme"),
+    FieldAttribute(field_id="amount", field_value=1500),
+    FieldAttribute(field_id="tags", field_value=["a", "b"]),
+]
+response = pipefy_sdk.create_card(pipe_id=67890, fields=fields)
+print(response)
+```
+
 #### Get Users from an Organization
 
 Returns every member, following pagination cursors automatically.
@@ -160,9 +185,9 @@ print(response)
 
 ### Async usage
 
-`AsyncPipefySDK` mirrors the core card/phase/organization operations using
-`httpx.AsyncClient`. Use it as an async context manager so the connection pool
-is reused and cleanly closed.
+`AsyncPipefySDK` mirrors the card, phase, organization, email and attachment
+operations using `httpx.AsyncClient`. Use it as an async context manager so the
+connection pool is reused and cleanly closed.
 
 ```python
 import asyncio
@@ -173,6 +198,10 @@ async def main():
         card = await pipefy.get_card_info(12345, selection=["id", "title"])
         value = await pipefy.search_value_in_field(12345, "field_id")
         users = await pipefy.get_users_from_organization(67890)
+        await pipefy.send_email(
+            card_id=12345, repo_id=67890, from_email="a@x.com",
+            subject="Hi", text="Body", to_email="b@x.com",
+        )
         print(card, value, len(users))
 
 asyncio.run(main())
