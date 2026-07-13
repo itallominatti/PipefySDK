@@ -1,11 +1,10 @@
-from typing import Optional
+from typing import Iterable, Optional
 
 from pipefysdk.base_service import BaseService
 from pipefysdk.utils.constraints import DEFAULT_BASE64, DEFAULT_NAME
 from pipefysdk.models.models import FieldAttribute
 from pipefysdk.services.card_service import CardService
 from pipefysdk.services.phase_service import PhaseService
-from pipefysdk.services.report_service import ReportService
 from pipefysdk.services.attachment_service import AttachmentService
 from pipefysdk.services.email_service import EmailService
 from pipefysdk.services.organization_service import OrganizationService
@@ -16,31 +15,24 @@ class PipefySDK(BaseService):
         super().__init__(pipefy_token=token, url=url)
         self.card_service = CardService(self.request,self.queries,self.mutations)
         self.phase_service = PhaseService(self.request,self.queries,self.mutations)
-        self.report_service = ReportService(self.request,self.queries,self.mutations)
         self.attachment_service = AttachmentService(self.request,self.queries,self.mutations)
         self.email_service = EmailService(self.request,self.queries,self.mutations)
         self.organization_service = OrganizationService(self.request,self.queries,self.mutations)
 
-    def request(self, query: str) -> dict:
-        """
-        Make a request to the API.
-
-        query: Define the query to be sent to the API. Example: query = "{ allPipes { id name } }"
-
-        return: Return the response of the API.
-        """
-        return self.http_client.post(query)
-
-    def get_card_info(self, card_id: int) -> dict:
+    def get_card_info(self, card_id: int, selection: Optional[Iterable[str]] = None) -> dict:
         """
         Get card information by card id.
 
         args:
             card_id: Define the card id to get the information.
+            selection: Optional GraphQL selections to fetch, e.g.
+                ["id", "title", "current_phase { name }"]. Keep it small to
+                minimize query complexity ("tokens"). Defaults to the card's
+                custom fields only.
 
         return: Return the card information.
         """
-        return self.card_service.get_card_info(card_id)
+        return self.card_service.get_card_info(card_id, selection)
 
     def update_single_card_field(self, card_id: str, field_id: str, new_value: str) -> dict:
         """
