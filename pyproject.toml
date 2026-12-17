@@ -1,27 +1,73 @@
 [project]
 name = "pipefysdk"
-version = "0.4.0"
-description = ""
-authors = [
-    {name = "itallo.minatti", email = "itallominatti@gmail.com"}
-]
+version = "1.0.0"
+description = "Modern async and sync Python SDK for the Pipefy GraphQL API."
 readme = "README.md"
-requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Itallo Minatti", email = "itallominatti@gmail.com" },
+]
+keywords = ["pipefy", "graphql", "sdk", "async", "httpx", "api"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+requires-python = ">=3.12"
 dependencies = [
-    "pydantic (>=2.10.6,<3.0.0)",
-    "httpx (>=0.28.1,<0.29.0)",
+    "httpx>=0.28.1,<1.0.0",
 ]
 
-[tool.poetry]
-packages = [{include = "pipefysdk", from = "src"}]
+[project.urls]
+Homepage = "https://github.com/itallominatti/PipefySDK"
+Repository = "https://github.com/itallominatti/PipefySDK"
+Issues = "https://github.com/itallominatti/PipefySDK/issues"
 
-[tool.poetry.group.dev.dependencies]
-pytest = "^9.0.0"
-
-[tool.pytest.ini_options]
-pythonpath = ["src"]
-testpaths = ["tests"]
+[dependency-groups]
+dev = [
+    "pyright>=1.1.400",
+    "pytest>=9.0.0",
+    "pytest-asyncio>=1.0.0",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.11.0",
+]
 
 [build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pipefysdk"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+extend-select = ["B", "I", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/sync/*" = ["SIM117"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+branch = true
+source = ["pipefysdk"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
